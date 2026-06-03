@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GL / PTM Maths Quiz</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f7f6;
+    --border: rgba(0,0,0,0.12);
+    --border-md: rgba(0,0,0,0.22);
+    --text: #1a1a1a;
+    --muted: #666;
+    --blue: #378ADD;
+    --blue-bg: #E6F1FB;
+    --blue-text: #0C447C;
+    --green: #1D9E75;
+    --green-bg: #E1F5EE;
+    --green-text: #085041;
+    --red: #E24B4A;
+    --red-bg: #FCEBEB;
+    --red-text: #501313;
+    --amber-bg: #FAEEDA;
+    --amber-text: #633806;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a; --surface: #252525;
+      --border: rgba(255,255,255,0.1); --border-md: rgba(255,255,255,0.2);
+      --text: #f0f0f0; --muted: #aaa;
+      --blue-bg: #0c2a45; --blue-text: #85B7EB;
+      --green-bg: #04342C; --green-text: #9FE1CB;
+      --red-bg: #2d0f0f; --red-text: #F09595;
+      --amber-bg: #2d1f06; --amber-text: #FAC775;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; display: flex; justify-content: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  #app { width: 100%; max-width: 560px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .progress-wrap { height: 4px; background: var(--border); border-radius: 99px; margin-bottom: 1.5rem; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--blue); border-radius: 99px; transition: width 0.4s ease; }
+
+  .q-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .q-label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .q-score { font-size: 13px; color: var(--muted); }
+
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1.25rem; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: var(--radius-sm); margin-bottom: .75rem; }
+  .badge-blue  { background: var(--blue-bg);  color: var(--blue-text); }
+  .badge-green { background: var(--green-bg); color: var(--green-text); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber-text); }
+  .badge-red   { background: var(--red-bg);   color: var(--red-text); }
+  .q-text { font-size: 17px; line-height: 1.65; color: var(--text); }
+
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.25rem; }
+  .opt {
+    background: var(--bg); border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm); padding: .75rem 1rem;
+    font-size: 15px; font-family: inherit; color: var(--text);
+    cursor: pointer; transition: background .15s; text-align: center;
+  }
+  .opt:hover:not(:disabled) { background: var(--surface); }
+  .opt.correct { background: var(--green-bg); border-color: var(--green); color: var(--green-text); font-weight: 600; }
+  .opt.wrong   { background: var(--red-bg);   border-color: var(--red);   color: var(--red-text);   font-weight: 600; }
+  .opt:disabled { cursor: default; }
+
+  .feedback { display: none; padding: .85rem 1rem; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.55; margin-bottom: 1rem; }
+  .feedback.show { display: block; }
+  .feedback.ok  { background: var(--green-bg); color: var(--green-text); border: 0.5px solid var(--green); }
+  .feedback.bad { background: var(--red-bg);   color: var(--red-text);   border: 0.5px solid var(--red); }
+
+  .btn-primary { width: 100%; padding: .9rem; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius-sm); font-size: 15px; font-family: inherit; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+  .btn-primary:hover { opacity: .85; }
+  .btn-primary:disabled { opacity: .35; cursor: default; }
+  .btn-secondary { width: 100%; padding: .75rem; background: transparent; color: var(--muted); border: 0.5px solid var(--border-md); border-radius: var(--radius-sm); font-size: 14px; font-family: inherit; cursor: pointer; margin-top: 8px; transition: background .15s; }
+  .btn-secondary:hover { background: var(--surface); }
+
+  .start-wrap { text-align: center; padding: 2rem 0; }
+  .start-icon { font-size: 3rem; margin-bottom: 1rem; }
+  h1 { font-size: 24px; font-weight: 700; margin-bottom: .5rem; }
+  .subtitle { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 2rem; }
+  .chips { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2rem; }
+  .chip { font-size: 12px; padding: 5px 12px; border-radius: 99px; background: var(--surface); border: 0.5px solid var(--border); color: var(--muted); }
+
+  .name-form { max-width: 340px; margin: 0 auto; text-align: left; }
+  .field-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; display: block; }
+  .name-input { width: 100%; margin-bottom: 14px; padding: 0 12px; height: 40px; border: 0.5px solid var(--border-md); border-radius: var(--radius-sm); font-size: 15px; font-family: inherit; background: var(--bg); color: var(--text); outline: none; transition: border-color .15s; }
+  .name-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(55,138,221,0.15); }
+  .error-msg { font-size: 13px; color: var(--red-text); margin-bottom: 12px; display: none; }
+  .error-msg.show { display: block; }
+
+  .result-header { text-align: center; padding: 2rem 0 1.5rem; }
+  .score-ring { width: 100px; height: 100px; border-radius: 50%; border: 3px solid var(--blue); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+  .score-big { font-size: 30px; font-weight: 700; line-height: 1; }
+  .score-denom { font-size: 13px; color: var(--muted); }
+  .result-title { font-size: 20px; font-weight: 700; margin-bottom: .4rem; }
+  .result-sub { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+  .breakdown { background: var(--surface); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin: 1.25rem 0; }
+  .bd-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; font-size: 14px; border-bottom: 0.5px solid var(--border); }
+  .bd-row:last-child { border-bottom: none; }
+  .bd-label { color: var(--muted); }
+  .bd-val { font-weight: 600; }
+  .tag-weak   { color: var(--red-text);   font-size: 12px; margin-left: 6px; }
+  .tag-strong { color: var(--green-text); font-size: 12px; margin-left: 6px; }
+
+  .phase-banner { text-align: center; padding: 1.5rem 1rem; margin-bottom: 1rem; background: var(--surface); border-radius: var(--radius-md); }
+  .phase-banner h2 { font-size: 18px; font-weight: 700; margin-bottom: .3rem; }
+  .phase-banner p  { font-size: 13px; color: var(--muted); }
+
+  .save-status { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 1rem; min-height: 20px; }
+
+  .loading { text-align: center; padding: 3rem 1rem; color: var(--muted); font-size: 15px; }
+  .spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 1rem; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="start-screen" class="screen active">
+    <div class="start-wrap">
+      <div class="start-icon">✏️</div>
+      <h1>GL / PTM Maths Quiz</h1>
+      <p class="subtitle">10 questions increasing in difficulty, then 5 follow-up questions based on your results.</p>
+      <div class="chips">
+        <span class="chip">10 main questions</span>
+        <span class="chip">5 follow-up questions</span>
+        <span class="chip">Adaptive practice</span>
+      </div>
+      <div class="name-form">
+        <label class="field-label" for="first-name">First name</label>
+        <input class="name-input" type="text" id="first-name" placeholder="e.g. Fatima" autocomplete="given-name">
+        <label class="field-label" for="last-name">Last name</label>
+        <input class="name-input" type="text" id="last-name" placeholder="e.g. Al Mansoori" autocomplete="family-name">
+        <div class="error-msg" id="name-error">Please enter both your first and last name to continue.</div>
+        <button class="btn-primary" onclick="beginQuiz()">Start quiz →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="quiz-screen" class="screen">
+    <div class="progress-wrap"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="q-meta">
+      <span class="q-label" id="q-label">Question 1 of 10</span>
+      <span class="q-score" id="q-score">0 correct</span>
+    </div>
+    <div id="quiz-content"></div>
+  </div>
+
+  <div id="result-screen" class="screen"><div id="result-content"></div></div>
+
+  <div id="followup-screen" class="screen">
+    <div class="progress-wrap"><div class="progress-fill" id="fu-fill" style="width:0%"></div></div>
+    <div class="q-meta">
+      <span class="q-label" id="fu-label">Follow-up 1 of 5</span>
+      <span class="q-score" id="fu-score">0 correct</span>
+    </div>
+    <div id="followup-content"></div>
+  </div>
+
+  <div id="final-screen" class="screen"><div id="final-content"></div></div>
+
+</div>
+<script>
+
+var WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbymwkN520APbZjosxr-J4-rPuPy7Mc3fwOJ3gjdDnw6wWyfaaXhp2Z9NZ8UnW-aQhbt/exec";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// QUESTION BANK
+// Skills: addition | subtraction | multiplication | division | multi-step | fractions
+// Levels: 1 = single step, 2 = choose operation, 3 = multi-step, 4 = challenge
+// ─────────────────────────────────────────────────────────────────────────────
+
+var ALL_QUESTIONS = {
+
+  addition: [
+    {text:"Ali has 20 cards. He gets 15 more. How many does he have now?", options:["25","30","35","40"], answer:"35", explanation:"20 + 15 = 35. He is gaining cards, so we add.", skill:"addition", level:1},
+    {text:"Fatima has 32 stickers. She is given 18 more. How many does she have altogether?", options:["40","48","50","52"], answer:"50", explanation:"32 + 18 = 50. Altogether means we add.", skill:"addition", level:1},
+    {text:"A library has 55 books. It receives 20 more books. How many books does it have now?", options:["65","70","75","80"], answer:"75", explanation:"55 + 20 = 75. More books arriving means addition.", skill:"addition", level:1},
+    {text:"Ahmed collects 47 stamps. His friend gives him 36 more. How many stamps does Ahmed have in total?", options:["73","81","83","85"], answer:"83", explanation:"47 + 36 = 83. Total means we add.", skill:"addition", level:1},
+    {text:"A school has 124 pupils. 38 new pupils join. How many pupils are there now?", options:["152","160","162","164"], answer:"162", explanation:"124 + 38 = 162.", skill:"addition", level:2},
+    {text:"Omar scores 67 points in a game. He then scores 48 more. What is his total score?", options:["105","113","115","117"], answer:"115", explanation:"67 + 48 = 115.", skill:"addition", level:2},
+    {text:"A shop sells 245 items on Saturday and 189 items on Sunday. How many items were sold over the weekend?", options:["424","430","434","444"], answer:"434", explanation:"245 + 189 = 434.", skill:"addition", level:2},
+    {text:"Layla reads 136 pages on Monday and 97 pages on Tuesday. How many pages has she read in total?", options:["223","231","233","243"], answer:"233", explanation:"136 + 97 = 233.", skill:"addition", level:2},
+  ],
+
+  subtraction: [
+    {text:"Sara has AED 60. She spends AED 25. How much does she have left?", options:["AED 25","AED 30","AED 35","AED 45"], answer:"AED 35", explanation:"60 − 25 = 35. Spending means subtraction.", skill:"subtraction", level:1},
+    {text:"A shop has AED 75. It spends AED 40 on supplies. How much remains?", options:["AED 25","AED 30","AED 35","AED 45"], answer:"AED 35", explanation:"75 − 40 = 35. Spending reduces the amount.", skill:"subtraction", level:1},
+    {text:"A cinema has 120 seats. 85 are filled. How many seats are empty?", options:["25","30","35","45"], answer:"35", explanation:"120 − 85 = 35. Empty seats = total minus filled.", skill:"subtraction", level:2},
+    {text:"A farmer has 200 apples. He sells 134. How many apples are left?", options:["56","60","66","76"], answer:"66", explanation:"200 − 134 = 66.", skill:"subtraction", level:2},
+    {text:"A shop has AED 100. It spends AED 37. How much is left?", options:["AED 53","AED 57","AED 63","AED 73"], answer:"AED 63", explanation:"100 − 37 = 63.", skill:"subtraction", level:2},
+    {text:"Mariam has 185 beads. She uses 79 to make a necklace. How many beads does she have left?", options:["96","104","106","116"], answer:"106", explanation:"185 − 79 = 106.", skill:"subtraction", level:2},
+    {text:"A warehouse has 350 boxes. 127 are delivered. How many boxes remain in the warehouse?", options:["213","223","233","243"], answer:"223", explanation:"350 − 127 = 223.", skill:"subtraction", level:2},
+    {text:"A school library has 412 books. 165 are on loan. How many are on the shelves?", options:["237","247","257","267"], answer:"247", explanation:"412 − 165 = 247.", skill:"subtraction", level:2},
+  ],
+
+  multiplication: [
+    {text:"There are 6 boxes with 4 pens in each. How many pens are there altogether?", options:["10","18","24","28"], answer:"24", explanation:"6 × 4 = 24. Equal groups means multiply.", skill:"multiplication", level:2},
+    {text:"There are 7 bags. Each bag has 6 marbles. How many marbles are there in total?", options:["36","42","48","54"], answer:"42", explanation:"7 × 6 = 42.", skill:"multiplication", level:2},
+    {text:"There are 9 boxes. Each box has 8 bottles. How many bottles are there in total?", options:["63","72","81","90"], answer:"72", explanation:"9 × 8 = 72.", skill:"multiplication", level:2},
+    {text:"A class has 8 tables. Each table has 5 chairs. How many chairs are there altogether?", options:["35","40","45","50"], answer:"40", explanation:"8 × 5 = 40.", skill:"multiplication", level:2},
+    {text:"A farmer plants 12 rows of tomatoes. Each row has 15 plants. How many plants are there in total?", options:["160","170","180","190"], answer:"180", explanation:"12 × 15 = 180.", skill:"multiplication", level:3},
+    {text:"A school orders 24 boxes of pencils. Each box contains 12 pencils. How many pencils is that altogether?", options:["268","278","288","298"], answer:"288", explanation:"24 × 12 = 288.", skill:"multiplication", level:3},
+    {text:"A shop sells 35 packs of water. Each pack has 6 bottles. How many bottles is that in total?", options:["180","200","210","220"], answer:"210", explanation:"35 × 6 = 210.", skill:"multiplication", level:3},
+    {text:"A warehouse stores 18 shelves of goods. Each shelf holds 25 boxes. How many boxes are stored in total?", options:["420","430","440","450"], answer:"450", explanation:"18 × 25 = 450.", skill:"multiplication", level:3},
+  ],
+
+  division: [
+    {text:"30 sweets are shared equally between 5 children. How many sweets does each child get?", options:["4","5","6","7"], answer:"6", explanation:"30 ÷ 5 = 6. Sharing equally means division.", skill:"division", level:2},
+    {text:"42 apples are shared equally between 6 children. How many apples does each child get?", options:["5","6","7","8"], answer:"7", explanation:"42 ÷ 6 = 7.", skill:"division", level:2},
+    {text:"64 biscuits are shared among 8 children. How many does each child get?", options:["6","7","8","9"], answer:"8", explanation:"64 ÷ 8 = 8.", skill:"division", level:2},
+    {text:"A teacher has 56 stickers to share equally between 7 pupils. How many stickers does each pupil get?", options:["6","7","8","9"], answer:"8", explanation:"56 ÷ 7 = 8.", skill:"division", level:2},
+    {text:"A school has 144 chairs to arrange into equal rows of 12. How many rows will there be?", options:["10","11","12","13"], answer:"12", explanation:"144 ÷ 12 = 12.", skill:"division", level:3},
+    {text:"A baker has 168 cupcakes. She puts them into boxes of 8. How many boxes does she fill?", options:["19","20","21","22"], answer:"21", explanation:"168 ÷ 8 = 21.", skill:"division", level:3},
+    {text:"240 pupils are divided equally into 15 groups for sports day. How many pupils are in each group?", options:["14","15","16","17"], answer:"16", explanation:"240 ÷ 15 = 16.", skill:"division", level:3},
+    {text:"A farmer collects 252 eggs and packs them into boxes of 12. How many boxes does he fill?", options:["19","20","21","22"], answer:"21", explanation:"252 ÷ 12 = 21.", skill:"division", level:3},
+  ],
+
+  "multi-step": [
+    {text:"A shop has 8 boxes of juice. Each box has 10 cartons. The shop sells 12 cartons. How many cartons are left?", options:["66","68","70","72"], answer:"68", explanation:"8 × 10 = 80 cartons. 80 − 12 = 68 left.", skill:"multi-step", level:3},
+    {text:"A bakery makes 6 trays of cakes. Each tray has 12 cakes. It sells 20 cakes. How many cakes are left?", options:["42","52","62","72"], answer:"52", explanation:"6 × 12 = 72 cakes made. 72 − 20 = 52 left.", skill:"multi-step", level:3},
+    {text:"A school has 5 classes. Each class has 22 students. 15 students are absent. How many students are present?", options:["85","95","100","110"], answer:"95", explanation:"5 × 22 = 110 students. 110 − 15 = 95 present.", skill:"multi-step", level:3},
+    {text:"A farmer collects 10 eggs per day for 7 days. He uses 25 eggs for baking. How many eggs are left?", options:["35","40","45","50"], answer:"45", explanation:"10 × 7 = 70 eggs. 70 − 25 = 45 left.", skill:"multi-step", level:3},
+    {text:"A shop sells pencils in packs of 6. It has 9 packs and sells 18 pencils. How many pencils are left?", options:["32","36","38","40"], answer:"36", explanation:"9 × 6 = 54 pencils. 54 − 18 = 36 left.", skill:"multi-step", level:3},
+    {text:"Omar buys 4 bags of oranges. Each bag has 12 oranges. He gives away 15 oranges. How many does he have left?", options:["31","33","35","37"], answer:"33", explanation:"4 × 12 = 48 oranges. 48 − 15 = 33 left.", skill:"multi-step", level:3},
+    {text:"A library has 7 shelves of books. Each shelf holds 30 books. 45 books are borrowed. How many books remain?", options:["155","165","175","185"], answer:"165", explanation:"7 × 30 = 210 books. 210 − 45 = 165 remaining.", skill:"multi-step", level:3},
+    {text:"A cinema sells tickets in rows of 15 seats. There are 8 rows. 24 people leave early. How many people remain?", options:["86","90","96","100"], answer:"96", explanation:"8 × 15 = 120 people. 120 − 24 = 96 remaining.", skill:"multi-step", level:3},
+  ],
+
+  fractions: [
+    {text:"A stadium has 300 seats. 40% are empty. 50 more people arrive and sit. How many people are now seated?", options:["160","180","200","230"], answer:"230", explanation:"40% of 300 = 120 empty, so 180 seated. 180 + 50 = 230.", skill:"fractions", level:4},
+    {text:"A cinema has 240 seats. ⅔ are occupied. 35 people leave. How many seats are now empty?", options:["105","110","115","120"], answer:"115", explanation:"⅔ of 240 = 160 occupied. 160 − 35 = 125 still seated. 240 − 125 = 115 empty.", skill:"fractions", level:4},
+    {text:"A farmer collects 15 eggs per day for 6 days. He uses 20 eggs. He sells the rest in boxes of 5. How many boxes does he fill?", options:["14","15","16","17"], answer:"16", explanation:"15 × 6 = 90 eggs. 90 − 20 = 70 eggs left. 70 ÷ 5 = 14 boxes.", skill:"fractions", level:4},
+    {text:"A school orders 9 boxes of books. Each box has 20 books. 25 books are damaged. How many usable books remain?", options:["145","155","165","175"], answer:"155", explanation:"9 × 20 = 180 books. 180 − 25 = 155 usable.", skill:"fractions", level:4},
+    {text:"A tank is ¾ full of water. It holds 400 litres when full. 80 litres are used. How many litres remain?", options:["200","210","220","240"], answer:"220", explanation:"¾ of 400 = 300 litres. 300 − 80 = 220 litres.", skill:"fractions", level:4},
+    {text:"A class of 30 pupils takes a test. 60% pass. Of those who fail, half choose to resit. How many pupils resit?", options:["4","5","6","7"], answer:"6", explanation:"60% of 30 = 18 pass. 30 − 18 = 12 fail. 12 ÷ 2 = 6 resit.", skill:"fractions", level:4},
+    {text:"A shop has 200 items. 35% are on sale. The rest are full price. How many items are full price?", options:["120","125","130","135"], answer:"130", explanation:"35% of 200 = 70 on sale. 200 − 70 = 130 full price.", skill:"fractions", level:4},
+    {text:"A journey is 360 km. Ahmed completes ⅔ of the journey before stopping. How many kilometres does he still have left?", options:["100","110","120","130"], answer:"120", explanation:"⅔ of 360 = 240 km completed. 360 − 240 = 120 km left.", skill:"fractions", level:4},
+  ]
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FIXED MAIN QUIZ — 10 questions, one from each category in order
+// ─────────────────────────────────────────────────────────────────────────────
+var MAIN_QS = [
+  ALL_QUESTIONS.addition[0],
+  ALL_QUESTIONS.subtraction[0],
+  ALL_QUESTIONS.multiplication[0],
+  ALL_QUESTIONS.division[0],
+  ALL_QUESTIONS.subtraction[2],
+  ALL_QUESTIONS.multiplication[2],
+  ALL_QUESTIONS["multi-step"][0],
+  ALL_QUESTIONS["multi-step"][1],
+  ALL_QUESTIONS.fractions[0],
+  ALL_QUESTIONS.fractions[1]
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FOLLOW-UP QUESTION SELECTION
+// Pick 5 questions targeting the student's weakest skills.
+// If they got everything right, pick from the hardest questions (challenge set).
+// ─────────────────────────────────────────────────────────────────────────────
+
+function pickFollowup(results) {
+  var isChallenge = results.every(function(r){ return r.correct; });
+
+  if (isChallenge) {
+    // All correct → challenge set: hardest questions they haven't seen
+    var seen = MAIN_QS.map(function(q){ return q.text; });
+    var challengePool = [];
+    Object.keys(ALL_QUESTIONS).forEach(function(skill) {
+      ALL_QUESTIONS[skill].forEach(function(q) {
+        if (q.level >= 3 && seen.indexOf(q.text) === -1) challengePool.push(q);
+      });
+    });
+    shuffle(challengePool);
+    return challengePool.slice(0, 5);
+  }
+
+  // Work out which skills were missed
+  var missed = {};
+  results.forEach(function(r) {
+    if (!r.correct) {
+      if (!missed[r.q.skill]) missed[r.q.skill] = 0;
+      missed[r.q.skill]++;
+    }
+  });
+
+  // Sort skills by number of misses (most missed first)
+  var weakOrder = Object.keys(missed).sort(function(a, b){ return missed[b] - missed[a]; });
+
+  // Map fractions/percentages label back to our bank key
+  weakOrder = weakOrder.map(function(s){ return s === 'fractions/percentages' ? 'fractions' : s; });
+
+  var seen = MAIN_QS.map(function(q){ return q.text; });
+  var pool = [];
+
+  // Fill pool from weakest skills first
+  weakOrder.forEach(function(skill) {
+    if (ALL_QUESTIONS[skill]) {
+      ALL_QUESTIONS[skill].forEach(function(q) {
+        if (seen.indexOf(q.text) === -1) pool.push(q);
+      });
+    }
+  });
+
+  // If we still don't have 5, pad with questions from any skill
+  if (pool.length < 5) {
+    Object.keys(ALL_QUESTIONS).forEach(function(skill) {
+      ALL_QUESTIONS[skill].forEach(function(q) {
+        if (seen.indexOf(q.text) === -1 && pool.indexOf(q) === -1) pool.push(q);
+      });
+    });
+  }
+
+  // Prioritise: keep at least 2 from the weakest skill, then diversify
+  var selected = [];
+  var usedSkills = {};
+
+  // First pass: grab up to 2 from the top weak skill
+  var topSkill = weakOrder[0];
+  pool.forEach(function(q) {
+    if (selected.length < 2 && q.skill === topSkill) selected.push(q);
+  });
+
+  // Second pass: fill remaining slots, one per skill where possible
+  pool.forEach(function(q) {
+    if (selected.length >= 5) return;
+    if (selected.indexOf(q) !== -1) return;
+    if (!usedSkills[q.skill] || usedSkills[q.skill] < 1) {
+      selected.push(q);
+      usedSkills[q.skill] = (usedSkills[q.skill] || 0) + 1;
+    }
+  });
+
+  // Final pass: top up if still short
+  pool.forEach(function(q) {
+    if (selected.length >= 5) return;
+    if (selected.indexOf(q) === -1) selected.push(q);
+  });
+
+  return selected.slice(0, 5);
+}
+
+function shuffle(arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────────────
+var S = {
+  studentName: '',
+  qIndex: 0, score: 0, answered: false, results: [],
+  fuQs: [], fuIndex: 0, fuScore: 0, fuResults: []
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────────────────────────────────────
+function show(id) {
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function esc(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+function weakSkills() {
+  var m = {};
+  S.results.forEach(function(r) {
+    var sk = r.q.skill;
+    if (!m[sk]) m[sk] = {c:0, t:0};
+    m[sk].t++;
+    if (r.correct) m[sk].c++;
+  });
+  var weak = Object.keys(m).filter(function(k){ return m[k].c < m[k].t; })
+    .sort(function(a,b){ return (m[a].c/m[a].t) - (m[b].c/m[b].t); });
+  return { weak: weak, bySkill: m };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// START
+// ─────────────────────────────────────────────────────────────────────────────
+function beginQuiz() {
+  var fn = document.getElementById('first-name').value.trim();
+  var ln = document.getElementById('last-name').value.trim();
+  var err = document.getElementById('name-error');
+  if (!fn || !ln) { err.classList.add('show'); return; }
+  err.classList.remove('show');
+  S = { studentName: fn + ' ' + ln, qIndex:0, score:0, answered:false, results:[], fuQs:[], fuIndex:0, fuScore:0, fuResults:[] };
+  show('quiz-screen');
+  renderQ();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MAIN QUIZ
+// ─────────────────────────────────────────────────────────────────────────────
+var LEVEL_LABELS = {1:'Single step', 2:'Choose operation', 3:'Multi-step', 4:'Challenge'};
+var LEVEL_BADGES = {1:'badge-blue', 2:'badge-green', 3:'badge-amber', 4:'badge-red'};
+
+function renderQ() {
+  var q = MAIN_QS[S.qIndex];
+  var tot = MAIN_QS.length;
+  document.getElementById('progress-fill').style.width = ((S.qIndex / tot) * 100) + '%';
+  document.getElementById('q-label').textContent = 'Question ' + (S.qIndex + 1) + ' of ' + tot;
+  document.getElementById('q-score').textContent = S.score + ' correct';
+  var sh = q.options.slice().sort(function(){ return Math.random() - .5; });
+  document.getElementById('quiz-content').innerHTML =
+    '<div class="card">' +
+      '<span class="badge ' + LEVEL_BADGES[q.level] + '">' + LEVEL_LABELS[q.level] + '</span>' +
+      '<p class="q-text">' + q.text + '</p>' +
+    '</div>' +
+    '<div class="options">' +
+      sh.map(function(o){ return '<button class="opt" onclick="pickA(this,\'' + esc(o) + '\',\'' + esc(q.answer) + '\',' + S.qIndex + ')">' + o + '</button>'; }).join('') +
+    '</div>' +
+    '<div class="feedback" id="fb"></div>' +
+    '<button class="btn-primary" id="nxt" onclick="nextQ()" disabled>' + (S.qIndex < tot - 1 ? 'Next question →' : 'See results →') + '</button>';
+  S.answered = false;
+}
+
+function pickA(btn, sel, correct, qi) {
+  if (S.answered) return;
+  S.answered = true;
+  var q = MAIN_QS[qi];
+  document.querySelectorAll('.opt').forEach(function(b) {
+    b.disabled = true;
+    if (b.textContent.trim() === correct) b.classList.add('correct');
+    else if (b === btn && sel !== correct) b.classList.add('wrong');
+  });
+  var ok = sel === correct;
+  if (ok) S.score++;
+  S.results.push({ q: q, correct: ok });
+  var fb = document.getElementById('fb');
+  fb.className = 'feedback show ' + (ok ? 'ok' : 'bad');
+  fb.innerHTML = (ok ? '<strong>Correct!</strong> ' : '<strong>Not quite.</strong> ') + q.explanation;
+  document.getElementById('nxt').disabled = false;
+}
+
+function nextQ() {
+  S.qIndex++;
+  if (S.qIndex >= MAIN_QS.length) showMidResults();
+  else renderQ();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MID-RESULTS
+// ─────────────────────────────────────────────────────────────────────────────
+function showMidResults() {
+  show('result-screen');
+  var ws = weakSkills();
+  var pct = Math.round((S.score / MAIN_QS.length) * 100);
+  var isChallenge = S.score === MAIN_QS.length;
+
+  var rows = Object.keys(ws.bySkill).map(function(sk) {
+    var v = ws.bySkill[sk];
+    var tag = v.c === v.t
+      ? '<span class="tag-strong">Strong ✓</span>'
+      : '<span class="tag-weak">' + (v.t - v.c) + ' missed</span>';
+    return '<div class="bd-row"><span class="bd-label">' + sk[0].toUpperCase() + sk.slice(1) + '</span><span class="bd-val">' + v.c + '/' + v.t + tag + '</span></div>';
+  }).join('');
+
+  var msg = isChallenge
+    ? "Perfect score! You'll get 5 challenge questions next."
+    : ws.weak.length > 0
+      ? "You'll get 5 targeted questions focusing on: " + ws.weak.join(', ') + '.'
+      : "Good work — a challenge set is coming up next.";
+
+  document.getElementById('result-content').innerHTML =
+    '<div class="result-header">' +
+      '<div class="score-ring"><span class="score-big">' + S.score + '</span><span class="score-denom">/ ' + MAIN_QS.length + '</span></div>' +
+      '<h2 class="result-title">' + (pct >= 80 ? 'Great work!' : pct >= 50 ? 'Good effort!' : 'Keep practising!') + '</h2>' +
+      '<p class="result-sub">' + msg + '</p>' +
+    '</div>' +
+    '<div class="breakdown">' + rows + '</div>' +
+    '<button class="btn-primary" onclick="startFollowup()">' + (isChallenge ? 'Start challenge questions →' : 'Start targeted practice →') + '</button>';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FOLLOW-UP
+// ─────────────────────────────────────────────────────────────────────────────
+function startFollowup() {
+  S.fuQs = pickFollowup(S.results);
+  S.fuIndex = 0; S.fuScore = 0; S.fuResults = [];
+  show('followup-screen');
+  renderFU();
+}
+
+function renderFU() {
+  var q = S.fuQs[S.fuIndex];
+  var tot = S.fuQs.length;
+  var isChallenge = S.results.every(function(r){ return r.correct; });
+  document.getElementById('fu-fill').style.width = ((S.fuIndex / tot) * 100) + '%';
+  document.getElementById('fu-label').textContent = (isChallenge ? 'Challenge' : 'Follow-up') + ' · ' + (S.fuIndex + 1) + ' of ' + tot;
+  document.getElementById('fu-score').textContent = S.fuScore + ' correct';
+  var sh = q.options.slice().sort(function(){ return Math.random() - .5; });
+  document.getElementById('followup-content').innerHTML =
+    '<div class="card">' +
+      '<span class="badge ' + (isChallenge ? 'badge-red' : 'badge-amber') + '">' + (isChallenge ? 'Challenge' : 'Targeted practice') + '</span>' +
+      '<p class="q-text">' + q.text + '</p>' +
+    '</div>' +
+    '<div class="options">' +
+      sh.map(function(o){ return '<button class="opt" onclick="pickFU(this,\'' + esc(o) + '\',\'' + esc(q.answer) + '\',' + S.fuIndex + ')">' + o + '</button>'; }).join('') +
+    '</div>' +
+    '<div class="feedback" id="fu-fb"></div>' +
+    '<button class="btn-primary" id="fu-nxt" onclick="nextFU()" disabled>' + (S.fuIndex < tot - 1 ? 'Next →' : 'See final results →') + '</button>';
+}
+
+function pickFU(btn, sel, correct, qi) {
+  document.querySelectorAll('.opt').forEach(function(b) {
+    b.disabled = true;
+    if (b.textContent.trim() === correct) b.classList.add('correct');
+    else if (b === btn && sel !== correct) b.classList.add('wrong');
+  });
+  var q = S.fuQs[qi];
+  var ok = sel === correct;
+  if (ok) S.fuScore++;
+  S.fuResults.push({ q: q, correct: ok });
+  var fb = document.getElementById('fu-fb');
+  fb.className = 'feedback show ' + (ok ? 'ok' : 'bad');
+  fb.innerHTML = (ok ? '<strong>Correct!</strong> ' : '<strong>Not quite.</strong> ') + q.explanation;
+  document.getElementById('fu-nxt').disabled = false;
+}
+
+function nextFU() {
+  S.fuIndex++;
+  if (S.fuIndex >= S.fuQs.length) showFinal();
+  else renderFU();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FINAL RESULTS + SAVE TO GOOGLE SHEETS
+// ─────────────────────────────────────────────────────────────────────────────
+function showFinal() {
+  show('final-screen');
+  var isChallenge = S.results.every(function(r){ return r.correct; });
+  var mainPct = Math.round((S.score / MAIN_QS.length) * 100);
+  var fuPct   = Math.round((S.fuScore / S.fuQs.length) * 100);
+  var total   = S.score + S.fuScore;
+  var totalOf = MAIN_QS.length + S.fuQs.length;
+  var totalPct = Math.round((total / totalOf) * 100);
+  var ws = weakSkills();
+
+  var ringColor = totalPct >= 80 ? '#1D9E75' : totalPct >= 50 ? '#E9A830' : '#E24B4A';
+
+  document.getElementById('final-content').innerHTML =
+    '<div class="result-header">' +
+      '<div class="score-ring" style="border-color:' + ringColor + '">' +
+        '<span class="score-big">' + total + '</span>' +
+        '<span class="score-denom">/ ' + totalOf + '</span>' +
+      '</div>' +
+      '<h2 class="result-title">' + (isChallenge ? 'Challenge complete!' : 'Quiz complete!') + '</h2>' +
+      '<p class="result-sub">' + (totalPct >= 80 ? 'Excellent work!' : totalPct >= 50 ? 'Good effort — keep practising!' : 'Keep going — practice makes perfect!') + '</p>' +
+    '</div>' +
+    '<div class="breakdown">' +
+      '<div class="bd-row"><span class="bd-label">Main quiz</span><span class="bd-val">' + S.score + ' / ' + MAIN_QS.length + ' (' + mainPct + '%)</span></div>' +
+      '<div class="bd-row"><span class="bd-label">' + (isChallenge ? 'Challenge set' : 'Follow-up set') + '</span><span class="bd-val">' + S.fuScore + ' / ' + S.fuQs.length + ' (' + fuPct + '%)</span></div>' +
+      '<div class="bd-row" style="background:var(--surface);margin:0 -1.25rem;padding:7px 1.25rem"><span class="bd-label"><strong>Total score</strong></span><span class="bd-val" style="color:' + ringColor + '">' + total + ' / ' + totalOf + ' (' + totalPct + '%)</span></div>' +
+    '</div>' +
+    '<div class="save-status" id="save-status">Saving your results...</div>' +
+    '<button class="btn-primary" onclick="location.reload()">Try again →</button>';
+
+  saveToSheets(ws.weak, mainPct, fuPct, totalPct, isChallenge);
+}
+
+function saveToSheets(weakList, mainPct, fuPct, totalPct, isChallenge) {
+  var statusEl = document.getElementById('save-status');
+  var payload = {
+    name: S.studentName,
+    mainScore: S.score,
+    mainTotal: MAIN_QS.length,
+    mainPct: mainPct,
+    mainAnswers: S.results.map(function(r){
+      return { correct: r.correct, skill: r.q.skill, question: r.q.text.substring(0, 80) };
+    }),
+    fuScore: S.fuScore,
+    fuTotal: S.fuQs.length,
+    fuPct: fuPct,
+    fuAnswers: S.fuResults.map(function(r){
+      return { correct: r.correct, skill: r.q.skill, question: r.q.text.substring(0, 80) };
+    }),
+    totalScore: S.score + S.fuScore,
+    totalOf: MAIN_QS.length + S.fuQs.length,
+    totalPct: totalPct,
+    weakSkills: weakList,
+    isChallenge: isChallenge
+  };
+
+  fetch(WEBHOOK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload)
+  }).then(function() {
+    if (statusEl) statusEl.textContent = 'Results saved ✓';
+  }).catch(function() {
+    if (statusEl) statusEl.textContent = 'Could not save results — please let your teacher know.';
+  });
+}
+
+</script>
+</body>
+</html>
